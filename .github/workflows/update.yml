@@ -1,0 +1,23 @@
+name: Nomadly daily checks
+on:
+  workflow_dispatch:
+  push:
+    paths: ['refresh.py', '.github/workflows/update.yml']
+  schedule:
+    - cron: '17 2 * * *'
+permissions:
+  contents: write
+concurrency: nomadly-data
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          python3 refresh.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rates.json
+          git diff --cached --quiet || (git commit -m "Refresh verified rates" && git push)
