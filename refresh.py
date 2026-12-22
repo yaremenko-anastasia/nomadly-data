@@ -52,9 +52,19 @@ def bank(key):
         if not all(x in doc for x in ['Giấy đề nghị mở hồ sơ','Đề nghị phát hành thẻ ghi nợ kiêm hợp đồng','đã có tài khoản','chưa có tài khoản']) or doc.count('Hộ chiếu còn thời hạn')!=2:
             raise ValueError('Review forms')
         options=['Thị thực','Giấy chứng nhận tạm trú','Thẻ tạm trú','Thẻ thường trú','Hợp đồng lao động','Quyết định trúng tuyển']
-        parts=re.findall(r'Hộ chiếu còn thời hạn \(bản sao có đối chiếu với bản gốc\)\.\s*[^\w]*([^()]+?), hoặc các giấy tờ khác còn hiệu lực thể hiện khách hàng được phép cư trú tại Việt Nam với thời hạn từ (\d+) tháng trở lên',doc)
-        if len(parts)!=2 or parts[0]!=parts[1] or int(parts[0][1])!=months: raise ValueError('Review residence evidence')
-        flags=sorted(set(options.index(item.strip())+1 for item in parts[0][0].split('/')))
+        proofs=[]
+        for part in doc.split('Hộ chiếu còn thời hạn')[1:]:
+            block=part.split('hoặc các giấy tờ khác')[0]
+            if 'hoặc các giấy tờ khác' not in part or not re.search(r'từ '+str(months)+r' tháng trở lên',part): raise ValueError('Residence period')
+            evidence=block.split(')',1)[-1]
+            flags=[]
+            for idx,item in enumerate(options,1):
+                if item in evidence:
+                    flags.append(idx)
+                    evidence=evidence.replace(item,'')
+            if not flags or re.search(r'\w',evidence): raise ValueError('Review evidence '+repr(block[:280]))
+            proofs.append(flags)
+        if proofs[0]!=proofs[1]: raise ValueError('Different evidence by account')
         if not (1<=age<=100 and 1<=months<=60 and 0<=fee<=10000000 and 1<=years<=20): raise ValueError('VCB range')
         return [age,months,fee,years,*flags]
     s=fetch(url('www.hsbc.com.vn/en-vn/debit-cards/'))
